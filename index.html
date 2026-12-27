@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#12050a}canvas{display:block;width:100%;height:100%}</style>
+</head><body><canvas id="c"></canvas><script>
+const WORD="люблютебя";            // из этих букв состоит роза
+const tg=window.Telegram&&Telegram.WebApp; if(tg){tg.ready();tg.expand();}
+const c=document.getElementById('c'),g=c.getContext('2d');
+let W,H;function size(){const d=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+size();onresize=size;
+// слои лепестков: [количество, длина, наклон (чем больше, тем прямее)]
+const LAYERS=[[8,1.00,0.12],[7,0.82,0.30],[6,0.64,0.55],[5,0.46,0.85],[4,0.30,1.15],[3,0.18,1.35]];
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function flower(t){
+  const bloom=ease((t-.5)/4.5), yaw=t*.18, tiltView=.55, pts=[];
+  LAYERS.forEach(([k,len,tilt],l)=>{
+    for(let i=0;i<k;i++){
+      const phi=2*Math.PI*i/k+l*.55, a=1.45+(tilt-1.45)*bloom;
+      for(let u=.08;u<=1;u+=.04){
+        const w=len*.62*Math.sin(Math.PI*Math.min(u*.72,1))**.7;
+        for(let v=-1;v<=1;v+=.09){
+          const r=u*len*Math.cos(a)+.04, side=v*w*(.35+.65*bloom);
+          const z0=u*len*Math.sin(a)+.16*v*v*len+l*.035;
+          const x=r*Math.cos(phi)-side*Math.sin(phi), y=r*Math.sin(phi)+side*Math.cos(phi);
+          const X=x*Math.cos(yaw)-y*Math.sin(yaw), Y=x*Math.sin(yaw)+y*Math.cos(yaw);
+          const edge=Math.max(ease((Math.abs(v)-.72)/.28),ease((u-.86)/.14));
+          pts.push({x:X,y:Y*Math.cos(tiltView)-z0*Math.sin(tiltView),
+                    d:z0*Math.cos(tiltView)+Y*Math.sin(tiltView),
+                    light:.18+.30*u+.45*edge+.07*Math.cos(phi+yaw+2)});
+        }
+      }
+    }
+  });
+  return pts.sort((a,b)=>a.d-b.d);
+}
+let start=performance.now(), frozen=null;
+onpointerdown=()=>{start=performance.now();frozen=null};   // тап — заново
+function frame(now){
+  const t=((now-start)/1000)%15;
+  g.fillStyle='#12050a';g.fillRect(0,0,W,H);
+  const glow=g.createRadialGradient(W/2,H*.45,0,W/2,H*.45,W*.75);
+  glow.addColorStop(0,'rgba(140,15,45,.45)');glow.addColorStop(1,'transparent');
+  g.fillStyle=glow;g.fillRect(0,0,W,H);
+  const S=Math.min(W,H)*.45, out=ease((t-11)/3);
+  g.font=`bold ${Math.max(7,S*.045)}px monospace`;g.textAlign='center';g.textBaseline='middle';
+  if(t<11)frozen=null; else if(!frozen)frozen=flower(11);
+  (frozen||flower(t)).forEach((p,n)=>{
+    const rnd=Math.sin(n*91.7)*43758.5%1, rnd2=Math.sin(n*47.3)*24634.6%1;
+    const x=W/2+p.x*S+out*rnd*W*.6, y=H*.45+p.y*S+out*(rnd2*H*.4-H*.1);
+    const l=Math.max(0,Math.min(1,p.light));
+    g.globalAlpha=(1-out)*ease(t/1.2);
+    g.fillStyle=`hsl(${347-l*4},${78-l*10}%,${10+l*62}%)`;
+    g.fillText(WORD[n%WORD.length],x,y);
+  });
+  g.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
